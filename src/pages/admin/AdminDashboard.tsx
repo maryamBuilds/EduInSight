@@ -47,6 +47,7 @@ import {
   FeedbackToActionChart,
   type ActionEditValues,
 } from '@/components'
+import { AdminAnalyticsSection } from '@/components/AnalyticsSections'
 import { supabase } from '@/lib/supabase'
 import { countLabel, formatShortDate } from '@/lib/utils'
 import {
@@ -964,6 +965,9 @@ export default function AdminDashboard({ view = 'overview' }: { view?: AdminDash
             <MetricCard icon={<Clock className="h-5 w-5" />} label="Active Actions" value={metrics.actionsInProgress} iconBg="bg-soft-amber" iconColour="text-warning" />
             <MetricCard icon={<Flag className="h-5 w-5" />} label="Published Updates" value={updates.filter((update) => update.is_published).length} iconBg="bg-soft-red" iconColour="text-danger" />
           </section>
+
+          {/* ── Sentiment, priority and per-teacher analysis ── */}
+          <AdminAnalyticsSection feedbacks={feedbacks} clusters={clusters} />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-border bg-white">

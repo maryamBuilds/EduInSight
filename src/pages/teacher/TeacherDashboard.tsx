@@ -41,6 +41,7 @@ import {
   TeacherConcernThemes,
   type ActionEditValues,
 } from '@/components'
+import { TeacherAnalyticsSection } from '@/components/AnalyticsSections'
 import { supabase } from '@/lib/supabase'
 import { callRpc, callRpcNoArgs, friendlyError } from '@/lib/rpc'
 import { countLabel, formatShortDate } from '@/lib/utils'
@@ -884,6 +885,9 @@ export default function TeacherDashboard({
             <MetricCard icon={<AlertTriangle className="h-5 w-5" />} label="Human Review" value={reviewRequiredAnalyses} iconBg="bg-soft-amber" iconColour="text-warning" />
             <MetricCard icon={<Flag className="h-5 w-5" />} label="Active Actions" value={actionCounts.planned + actionCounts.inProgress} iconBg="bg-soft-red" iconColour="text-danger" />
           </section>
+
+          {/* ── Sentiment, priority and per-teacher analysis ── */}
+          <TeacherAnalyticsSection feedbacks={feedbacks} analyses={analyses} clusters={clusters} />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <Panel title="Feedback by Area">
