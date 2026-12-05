@@ -7,7 +7,9 @@ import {
   buildFeedbackUpdate,
   buildReconciliationUpdate,
   decideProgression,
+  TEACHER_CONCERN_CATEGORY,
   mentionsSeriousConcern,
+  mentionsTeacherConductConcern,
   sensitiveAnalysisRow,
   validateProviderAnalysis,
 } from '../../supabase/functions/analyze-feedback/analysis-core'
@@ -160,6 +162,7 @@ describe('validateProviderAnalysis', () => {
       requiresHumanReview: false,
       confidence: 0.82,
       seriousConcern: false,
+      teacherConductConcern: false,
     })
   })
 
@@ -378,5 +381,81 @@ describe('mentionsSeriousConcern', () => {
   it('handles missing text', () => {
     expect(mentionsSeriousConcern(null)).toBe(false)
     expect(mentionsSeriousConcern(undefined)).toBe(false)
+  })
+})
+
+describe('mentionsTeacherConductConcern', () => {
+  it.each([
+    'Sir is very rude to us in class',
+    'The teacher marks unfairly and gives low grades',
+    'Sir unfair marks deta hai',
+    'Our teacher never comes to class on time',
+    "Sir doesn't take the class on Fridays",
+    'Madam humesha apne pasand ke students ko number deti hain',
+    'Sir bohat badtameez hain, class mein insult karte hain',
+    'Sir class nahi lete aur ghair hazir rehte hain',
+    'Miss students ke saamne chillati nahi, chillate hain sir',
+    'I fear he will take revenge if I complain',
+    'There is clear favouritism in this section',
+    'استاد بہت بدتمیز ہیں',
+    'استاد کلاس نہیں لیتے',
+  ])('flags "%s"', (text) => {
+    expect(mentionsTeacherConductConcern(text)).toBe(true)
+  })
+
+  it.each([
+    'The bus comes late every day',
+    'The exam felt unfair and too long',
+    'Teaching pace is too fast, sir please slow down',
+    'Sir ka lecture samajh nahi aata, bohat tez parhate hain',
+    'Database normalization samajh nahi aa rahi',
+    'Library ki AC kharab hai',
+    'Thank you sir for the extra practice session',
+  ])('leaves ordinary feedback alone: "%s"', (text) => {
+    expect(mentionsTeacherConductConcern(text)).toBe(false)
+  })
+
+  it('handles missing text', () => {
+    expect(mentionsTeacherConductConcern(null)).toBe(false)
+    expect(mentionsTeacherConductConcern(undefined)).toBe(false)
+  })
+})
+
+describe('validateProviderAnalysis (teacher conduct)', () => {
+  it('flags a teacher-conduct complaint filed under an ordinary area', () => {
+    const result = validateProviderAnalysis({ ...VALID_PAYLOAD, teacher_conduct_concern: true })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.teacherConductConcern).toBe(true)
+    expect(result.value.seriousConcern).toBe(false)
+    expect(result.value.requiresHumanReview).toBe(true)
+  })
+
+  it('treats the teacher-concern category as a teacher-conduct concern', () => {
+    const result = validateProviderAnalysis({ ...VALID_PAYLOAD, category: TEACHER_CONCERN_CATEGORY })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.category).toBe(TEACHER_CONCERN_CATEGORY)
+    expect(result.value.teacherConductConcern).toBe(true)
+    expect(result.value.requiresHumanReview).toBe(true)
+  })
+
+  it('keeps serious concerns on the serious path', () => {
+    const result = validateProviderAnalysis({
+      ...VALID_PAYLOAD,
+      serious_concern: true,
+      teacher_conduct_concern: true,
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.seriousConcern).toBe(true)
+    expect(result.value.teacherConductConcern).toBe(false)
+  })
+
+  it.each([undefined, false, 'true', 1])('ignores teacher_conduct_concern=%s', (value) => {
+    const result = validateProviderAnalysis({ ...VALID_PAYLOAD, teacher_conduct_concern: value })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.teacherConductConcern).toBe(false)
   })
 })

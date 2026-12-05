@@ -15,6 +15,8 @@ import {
   FEEDBACK_AREAS_BY_SERVICE,
   FEEDBACK_MAX_LENGTH,
   FEEDBACK_TYPES,
+  TEACHER_CONCERN_AREA,
+  TEACHER_CONCERN_THEME_THRESHOLD,
   UNIVERSITY_SERVICES,
 } from '@/lib/constants'
 
@@ -222,6 +224,7 @@ export default function SubmitFeedback() {
     : []
   const courseRelevant = form.universityService === 'Courses and Teaching'
     || form.universityService === 'Assessments and Examinations'
+  const isTeacherConcern = form.feedbackArea === TEACHER_CONCERN_AREA
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -508,7 +511,16 @@ export default function SubmitFeedback() {
                     <select
                       id="feedback-area"
                       value={form.feedbackArea}
-                      onChange={(event) => update('feedbackArea', event.target.value)}
+                      onChange={(event) => {
+                        const feedbackArea = event.target.value
+                        // Concerns about a teacher are anonymous by default.
+                        setForm((current) => ({
+                          ...current,
+                          feedbackArea,
+                          isAnonymous: feedbackArea === TEACHER_CONCERN_AREA ? true : current.isAnonymous,
+                        }))
+                        setError('')
+                      }}
                       disabled={!form.universityService}
                       required
                       className={inputClass}
@@ -520,6 +532,13 @@ export default function SubmitFeedback() {
                     </select>
                   </Field>
                 </div>
+                {isTeacherConcern && (
+                  <div role="note" className="rounded-r-lg border-l-4 border-teal bg-soft-teal/50 p-4 text-sm leading-relaxed text-text">
+                    <strong className="block text-navy">This concern is protected</strong>
+                    It goes only to the head of department or a university admin. It is never shown to the teacher or staff member it is about, and it is never added to their feedback or grouped issues.
+                    {' '}A teacher only ever sees a general, anonymised theme, and only after at least {TEACHER_CONCERN_THEME_THRESHOLD} students in the section have raised it and an admin has reviewed it.
+                  </div>
+                )}
                 {courseRelevant && (
                   <div className="grid gap-5 sm:grid-cols-2">
                     <Field id="course" label="Course" hint="Courses shown match your department and current semester or year.">
@@ -542,7 +561,9 @@ export default function SubmitFeedback() {
                       <Field
                         id="course-section"
                         label="Section"
-                        hint="Choose your section so the teacher of that section can see and act on your feedback."
+                        hint={isTeacherConcern
+                          ? 'Choosing your section helps the admin see which teacher this is about. The teacher will not see your concern.'
+                          : 'Choose your section so the teacher of that section can see and act on your feedback.'}
                       >
                         <select
                           id="course-section"
@@ -573,8 +594,12 @@ export default function SubmitFeedback() {
                   <legend className="sr-only">Submission identity</legend>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {[
-                      { anonymous: true, title: 'Submit anonymously', text: 'No one on staff sees your name. Your teacher sees only "Anonymous student".' },
-                      { anonymous: false, title: 'Submit with my name', text: `Your course teacher and the university admin will see your name${profile?.full_name ? ` (${profile.full_name})` : ''} and department, so they can follow up with you.` },
+                      isTeacherConcern
+                        ? { anonymous: true, title: 'Submit anonymously (recommended)', text: 'No one sees your name, including the admin.' }
+                        : { anonymous: true, title: 'Submit anonymously', text: 'No one on staff sees your name. Your teacher sees only "Anonymous student".' },
+                      isTeacherConcern
+                        ? { anonymous: false, title: 'Share my name with the admin only', text: `Only the university admin will see your name${profile?.full_name ? ` (${profile.full_name})` : ''}, so they can follow up with you. The teacher never sees it.` }
+                        : { anonymous: false, title: 'Submit with my name', text: `Your course teacher and the university admin will see your name${profile?.full_name ? ` (${profile.full_name})` : ''} and department, so they can follow up with you.` },
                     ].map((option) => (
                       <label key={option.title} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 focus-within:ring-4 focus-within:ring-teal/25 ${form.isAnonymous === option.anonymous ? 'border-teal-dark bg-soft-teal' : 'border-[#8A979E]'}`}>
                         <input type="radio" name="identity" checked={form.isAnonymous === option.anonymous} onChange={() => update('isAnonymous', option.anonymous)} className="mt-1 accent-teal-dark" />
@@ -636,7 +661,12 @@ export default function SubmitFeedback() {
               ['Section', selectedSection ? `${selectedSection.section_name} · ${selectedSection.semester}` : 'Not specified'],
               ['Feedback area', form.feedbackArea],
               ['Feedback type', form.feedbackTypes.join(', ')],
-              ['Who sees your name', form.isAnonymous ? 'No one (anonymous)' : `Your teacher and admin will see ${profile?.full_name ?? 'your name'} and your department`],
+              ['Who sees your name', form.isAnonymous
+                ? 'No one (anonymous)'
+                : isTeacherConcern
+                  ? `Only the admin will see ${profile?.full_name ?? 'your name'}`
+                  : `Your teacher and admin will see ${profile?.full_name ?? 'your name'} and your department`],
+              ...(isTeacherConcern ? [['Who receives this', 'Head of department or admin only. Never the teacher it is about.']] : []),
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg bg-[#F7F8F6] p-4">
                 <dt className="text-xs font-bold uppercase tracking-wide text-muted">{label}</dt>

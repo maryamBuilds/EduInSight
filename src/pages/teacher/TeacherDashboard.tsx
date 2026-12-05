@@ -38,6 +38,7 @@ import {
   OverlayDialog,
   Toast,
   ActionTrackingCard,
+  TeacherConcernThemes,
   type ActionEditValues,
 } from '@/components'
 import { supabase } from '@/lib/supabase'
@@ -868,8 +869,15 @@ export default function TeacherDashboard({
         )}
       </div>
 
+      {/* ── Anonymised themes from concerns about the teacher ── */}
+      {(view === 'overview' || view === 'reports') && (
+        <div className="mt-5">
+          <TeacherConcernThemes />
+        </div>
+      )}
+
       {view === 'reports' && (
-        <div className="grid gap-5">
+        <div className="mt-5 grid gap-5">
           <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Teaching report summary">
             <MetricCard icon={<FileText className="h-5 w-5" />} label="Visible Feedback" value={feedbacks.length} iconBg="bg-soft-blue" iconColour="text-ocean" />
             <MetricCard icon={<CheckCircle className="h-5 w-5" />} label="AI Analysed" value={completedAnalyses} iconBg="bg-soft-teal" iconColour="text-teal-dark" />

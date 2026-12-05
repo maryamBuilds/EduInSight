@@ -23,6 +23,7 @@ import StudentNotifications from '@/pages/student/StudentNotifications'
 import StudentProfile from '@/pages/student/StudentProfile'
 import TeacherDashboard from '@/pages/teacher/TeacherDashboard'
 import AdminDashboard from '@/pages/admin/AdminDashboard'
+import TeacherConcerns from '@/pages/admin/TeacherConcerns'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -256,6 +257,7 @@ export default function App() {
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminDashboard view="overview" />} />
             <Route path="/admin/issues" element={<AdminDashboard view="issues" />} />
+            <Route path="/admin/concerns" element={<TeacherConcerns />} />
             <Route path="/admin/departments" element={<AdminDashboard view="departments" />} />
             <Route path="/admin/actions" element={<AdminDashboard view="actions" />} />
             <Route path="/admin/updates" element={<AdminDashboard view="updates" />} />

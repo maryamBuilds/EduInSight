@@ -147,6 +147,48 @@ export interface Feedback {
   analysed_at: string | null
 }
 
+/** A concern about a teacher or staff member, as an administrator sees it. */
+export interface TeacherConcernRow {
+  id: string
+  /** NULL when the student chose to stay anonymous. */
+  student_id: string | null
+  is_anonymous: boolean
+  department_id: string
+  department_name: string | null
+  university_service: string
+  course_id: string | null
+  course_name: string | null
+  course_section_id: string | null
+  section_name: string | null
+  semester: string | null
+  custom_course_name: string | null
+  feedback_area: string
+  topic: string | null
+  original_text: string
+  sensitive_reason: string | null
+  /** The text also mentions a serious concern (harassment, threats…). */
+  also_serious: boolean
+  reference_number: string
+  submitted_at: string
+  section_teachers: { id: string; full_name: string }[]
+  concerned_teacher_id: string | null
+  theme: string | null
+  share_with_teacher: boolean
+  admin_note: string | null
+  reviewed_at: string | null
+}
+
+/** An anonymised, thresholded theme a teacher may see about themselves. */
+export interface TeacherConcernThemeRow {
+  course_section_id: string
+  course_name: string
+  course_code: string | null
+  section_name: string
+  semester: string
+  theme: string
+  student_count: number
+}
+
 export interface ExtractedIssue {
   id: string
   feedback_id: string
@@ -381,6 +423,24 @@ export interface Database {
       cluster_feedback_for_teacher: { Row: { cluster_id: string; feedback_id: string } }
     }
     Functions: {
+      teacher_concerns_for_admin: {
+        Args: { p_department_id?: string | null }
+        Returns: TeacherConcernRow[]
+      }
+      review_teacher_concern: {
+        Args: {
+          p_feedback_id: string
+          p_theme: string | null
+          p_share_with_teacher?: boolean
+          p_concerned_teacher_id?: string | null
+          p_admin_note?: string | null
+        }
+        Returns: null
+      }
+      teacher_concern_themes: {
+        Args: Record<string, never>
+        Returns: TeacherConcernThemeRow[]
+      }
       submit_feedback: {
         Args: {
           p_department_id: string

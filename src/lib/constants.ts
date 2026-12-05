@@ -178,8 +178,33 @@ export const FEEDBACK_AREAS = [
   'Student wellbeing or support',
   'Positive experience',
   'Suggestion for improvement',
+  'Concern about a teacher or staff member',
   'Sensitive or serious concern',
 ] as const
+
+/**
+ * Concerns about how a teacher or staff member behaves.  Restricted when
+ * saved: only administrators see them, never the teacher they are about.
+ */
+export const TEACHER_CONCERN_AREA = 'Concern about a teacher or staff member'
+
+/**
+ * Anonymised themes an administrator can assign when reviewing a teacher
+ * concern.  Must match chk_teacher_concern_theme in migration 021.  A teacher
+ * sees a theme only after at least TEACHER_CONCERN_THEME_THRESHOLD different
+ * students in a section have raised it.
+ */
+export const TEACHER_CONCERN_THEMES = [
+  'Respectful communication',
+  'Fairness and consistency in marking',
+  'Favouritism or unequal treatment',
+  'Fear of retaliation',
+  'Class attendance and punctuality',
+  'Availability and responsiveness',
+  'Other professional conduct',
+] as const
+
+export const TEACHER_CONCERN_THEME_THRESHOLD = 3
 
 /** Specific concerns shown after a student chooses a university service. */
 export const FEEDBACK_AREAS_BY_SERVICE: Record<
@@ -196,6 +221,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Staff communication or availability',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Assessments and Examinations': [
@@ -207,6 +233,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Academic Advising and Support': [
@@ -216,6 +243,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Laboratory and Practical Facilities': [
@@ -225,6 +253,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Library and Learning Resources': [
@@ -235,6 +264,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   'IT, Wi-Fi and Learning Management System': [
     'Technical access or system failure',
@@ -243,6 +273,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   'Admissions and Registration': [
     'Service availability or delay',
@@ -251,6 +282,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   'Student Records': [
     'Service availability or delay',
@@ -259,6 +291,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   'Fees and Financial Services': [
     'Service availability or delay',
@@ -267,6 +300,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Student Affairs': [
@@ -276,6 +310,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Career Services': [
@@ -285,6 +320,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   'Health and Counselling': [
     'Service availability or delay',
@@ -293,6 +329,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Accessibility and Inclusion': [
@@ -302,6 +339,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Facilities or equipment condition',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Campus Facilities': [
@@ -311,6 +349,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Safety and security concern',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   Transport: [
     'Service availability or delay',
@@ -320,6 +359,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Safety and security concern',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
   'Hostel and Accommodation': [
     'Facilities or equipment condition',
@@ -330,6 +370,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Safety and security concern',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Cafeteria and Food Services': [
@@ -338,6 +379,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Safety and Security': [
@@ -347,6 +389,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
     'Sensitive or serious concern',
   ],
   'Clubs and Student Activities': [
@@ -356,6 +399,7 @@ export const FEEDBACK_AREAS_BY_SERVICE: Record<
     'Accessibility or inclusion',
     'Positive experience',
     'Suggestion for improvement',
+    'Concern about a teacher or staff member',
   ],
 }
 
@@ -377,6 +421,7 @@ export const BSCS_COURSES_BY_STAGE: Record<string, string[]> = {
     'Discrete Structures',
     'Calculus and Analytical Geometry',
     'English Composition and Comprehension',
+    'Concern about a teacher or staff member',
   ],
   'Semester 2': [
     'Object-Oriented Programming',
@@ -384,6 +429,7 @@ export const BSCS_COURSES_BY_STAGE: Record<string, string[]> = {
     'Linear Algebra',
     'Probability and Statistics',
     'Communication and Presentation Skills',
+    'Concern about a teacher or staff member',
   ],
   'Semester 3': [
     'Data Structures and Algorithms',
@@ -391,31 +437,37 @@ export const BSCS_COURSES_BY_STAGE: Record<string, string[]> = {
     'Artificial Intelligence',
     'Digital Logic Design',
     'Differential Equations',
+    'Concern about a teacher or staff member',
   ],
   'Semester 4': [
     'Computer Networks',
     'Computer Organisation and Assembly Language',
     'Analysis of Algorithms',
+    'Concern about a teacher or staff member',
   ],
   'Semester 5': [
     'Operating Systems',
     'Software Engineering',
     'Theory of Automata',
+    'Concern about a teacher or staff member',
   ],
   'Semester 6': [
     'Parallel and Distributed Computing',
     'Compiler Construction',
     'Computing Elective',
+    'Concern about a teacher or staff member',
   ],
   'Semester 7': [
     'Final-Year Project I',
     'Professional Practices',
     'Computing Elective',
+    'Concern about a teacher or staff member',
   ],
   'Semester 8': [
     'Final-Year Project II',
     'Computing Elective',
     'University Elective',
+    'Concern about a teacher or staff member',
   ],
 }
 
