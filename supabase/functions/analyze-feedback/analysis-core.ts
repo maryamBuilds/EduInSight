@@ -41,9 +41,15 @@ export const ALLOWED_CATEGORIES = [
   'Student wellbeing or support',
   'Positive experience',
   'Suggestion for improvement',
+  'Concern about a teacher or staff member',
   'Sensitive or serious concern',
 ] as const
 export const SENSITIVE_CATEGORY = 'Sensitive or serious concern'
+/**
+ * Concerns about how a teacher or staff member behaves.  They go to
+ * administrators only and are never shown to the teacher they are about.
+ */
+export const TEACHER_CONCERN_CATEGORY = 'Concern about a teacher or staff member'
 export const ALLOWED_RESPONSIBLE_AREAS = [
   'IT Department',
   'Examination Office',
@@ -217,6 +223,75 @@ export function mentionsSeriousConcern(text: string | null | undefined): boolean
 }
 
 // ---------------------------------------------------------------------------
+// Teacher-conduct keyword screen
+// ---------------------------------------------------------------------------
+
+// Mirrors private.text_mentions_teacher_conduct in migration 021.  Keep the
+// two lists in step.  Strong terms describe a person's conduct on their own;
+// weaker terms (absent, comes late, unfair marking, shouting…) count only
+// when the text also refers to a teacher, so "the bus comes late" or "the
+// exam felt unfair" still reach teachers as ordinary feedback.
+const TEACHER_CONDUCT_STRONG = new RegExp(
+  '\\b(' +
+    // English
+    'rude(ly|ness)?|insult\\w*|humiliat\\w*|disrespect\\w*|belittl\\w*' +
+    '|mock(s|ed|ing)? (me|us|students?)|makes? fun of|favou?ritism|favou?rite students?' +
+    '|retaliat\\w*|revenge|victimi[sz]\\w*|picks? on (me|us)|grudge against' +
+    // Roman Urdu
+    '|bad ?tameez\\w*|batameez\\w*|be ?izzat\\w*|beizzat\\w*|zaleel|zalil' +
+    '|pasandida (students?|bachon|bacho|larkon|larkiyon)|apni pasand ke|apne pasand ke' +
+    '|badla le\\w*|intiqam' +
+    ')\\b',
+  'i',
+)
+const TEACHER_CONDUCT_STRONG_URDU = [
+  'بدتمیز', 'بے عزت', 'بےعزت', 'توہین', 'ذلیل', 'جانبدار', 'طرفداری', 'انتقام', 'بدلہ لے', 'پسندیدہ طلب',
+]
+const TEACHER_CONDUCT_WEAK = new RegExp(
+  '\\b(' +
+    // English
+    'unfair(ly)? (mark|grad)\\w*|(mark|grad)\\w* unfair(ly)?|biased|partial(ity)?|absent' +
+    '|never (comes|shows up|takes (the )?class(es)?)' +
+    "|does ?n[o'’]?t (come|show up|take (the )?class(es)?)" +
+    '|skips? (the )?(class|classes|lectures?)|cancel\\w* (the )?(class|classes|lectures?)' +
+    '|late (to|for) (class|lectures?)|comes? late|shout\\w*|yell\\w*|scold\\w*|angry' +
+    '|(cut|cuts|cutting|deduct\\w*) (my |our )?marks' +
+    // Roman Urdu
+    '|(number|numbers|nambar|marks?) kaat\\w*|ghair ?haa?zir|class (nahi|nahin|nai) (le|aa|parha)\\w*' +
+    '|late aa\\w*|chill?a(ta|te|ti|tay|ny|ne)|daa?nt\\w*|gh?ussa|naraz|na ?insafi|be ?insafi' +
+    ')\\b',
+  'i',
+)
+const TEACHER_CONDUCT_WEAK_URDU = [
+  'نمبر کاٹ', 'غیر حاضر', 'کلاس نہیں', 'ناانصافی', 'نا انصافی', 'بے انصافی', 'ڈانٹ', 'چلات', 'غصہ',
+]
+const TEACHER_REFERENCE = new RegExp(
+  '\\b(' +
+    "teachers?|sir|ma['’]?am|mam|madam|miss|professors?|prof|lecturers?|instructors?" +
+    '|tutors?|faculty|ustaa?d|ustaa?ni|sahab|sahib' +
+    ')\\b',
+  'i',
+)
+const TEACHER_REFERENCE_URDU = ['استاد', 'اُستاد', 'استانی', 'ٹیچر', 'میڈم', 'پروفیسر', 'لیکچرر']
+
+/**
+ * True when the text complains about how a teacher or staff member behaves
+ * (rudeness, insults, favouritism, unfair marking, retaliation, absence) in
+ * English, Roman Urdu or Urdu, whatever feedback area the student chose.
+ * Such feedback is restricted to administrators and never shown to the
+ * teacher.  Runs before any AI call.
+ */
+export function mentionsTeacherConductConcern(text: string | null | undefined): boolean {
+  const value = text ?? ''
+  if (TEACHER_CONDUCT_STRONG.test(value) || TEACHER_CONDUCT_STRONG_URDU.some((term) => value.includes(term))) {
+    return true
+  }
+  const weak = TEACHER_CONDUCT_WEAK.test(value) || TEACHER_CONDUCT_WEAK_URDU.some((term) => value.includes(term))
+  if (!weak) return false
+  return TEACHER_REFERENCE.test(value) || TEACHER_REFERENCE_URDU.some((term) => value.includes(term))
+}
+
+// ---------------------------------------------------------------------------
 // Provider response validation and normalisation
 // ---------------------------------------------------------------------------
 
@@ -236,6 +311,12 @@ export interface NormalisedAnalysis {
    * and never clustered.
    */
   seriousConcern: boolean
+  /**
+   * The text complains about how a teacher or staff member behaves.  Such
+   * feedback goes to administrators only, is never shown to that teacher
+   * and is never clustered.
+   */
+  teacherConductConcern: boolean
 }
 
 export type ValidationResult =
@@ -285,9 +366,13 @@ export function validateProviderAnalysis(raw: unknown): ValidationResult {
   const seriousConcern =
     record.serious_concern === true || category === SENSITIVE_CATEGORY
 
+  const teacherConductConcern =
+    !seriousConcern &&
+    (record.teacher_conduct_concern === true || category === TEACHER_CONCERN_CATEGORY)
+
   let requiresHumanReview =
     typeof record.requires_human_review === 'boolean' ? record.requires_human_review : true
-  if (category === null || seriousConcern) requiresHumanReview = true
+  if (category === null || seriousConcern || teacherConductConcern) requiresHumanReview = true
 
   return {
     ok: true,
@@ -302,6 +387,7 @@ export function validateProviderAnalysis(raw: unknown): ValidationResult {
       requiresHumanReview,
       confidence: normaliseConfidence(record.confidence),
       seriousConcern,
+      teacherConductConcern,
     },
   }
 }

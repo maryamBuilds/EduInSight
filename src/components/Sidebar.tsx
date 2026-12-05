@@ -14,6 +14,7 @@ import {
   Building2,
   ClipboardCheck,
   BarChart3,
+  ShieldCheck,
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
@@ -56,6 +57,7 @@ const TEACHER_NAV: NavItem[] = [
 const ADMIN_NAV: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard },
   { label: 'Priority Issues', to: '/admin/issues', icon: Flag },
+  { label: 'Teacher Concerns', to: '/admin/concerns', icon: ShieldCheck },
   { label: 'Departments', to: '/admin/departments', icon: Building2 },
   { label: 'Action Tracking', to: '/admin/actions', icon: ClipboardCheck },
   { label: 'Student Updates', to: '/admin/updates', icon: CircleDot },

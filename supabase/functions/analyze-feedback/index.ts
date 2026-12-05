@@ -16,7 +16,10 @@
 //     screen restricts obvious serious concerns (harassment, threats,
 //     self-harm…) before any AI call, and an analysis that reports a serious
 //     concern restricts the feedback to the admin-only path and is never
-//     clustered.  Restricting only sets is_sensitive; the text is unchanged.
+//     clustered.  Complaints about a teacher's or staff member's conduct are
+//     restricted the same way (keyword screen and AI flag), so they never
+//     reach the teacher they are about.  Restricting only sets is_sensitive
+//     and sensitive_reason; the text is unchanged.
 //   - The original feedback row is only ever updated on a SUCCESSFUL
 //     analysis and only while still in 'submitted' status, so no AI failure
 //     can alter, roll back, or remove the student's submission.
@@ -34,6 +37,7 @@ import {
   buildReconciliationUpdate,
   decideProgression,
   mentionsSeriousConcern,
+  mentionsTeacherConductConcern,
   sensitiveAnalysisRow,
   validateProviderAnalysis,
   type AnalysisStatus,
@@ -128,14 +132,21 @@ async function markAnalysisFailed(
  * hides it from every teacher view and ordinary admin access; the original
  * text is never touched.
  */
+type RestrictionReason =
+  | 'keyword_screen'
+  | 'ai_escalation'
+  | 'teacher_conduct_keyword'
+  | 'teacher_conduct_ai'
+
 async function restrictFeedback(
   admin: ServiceClient,
   feedbackId: string,
   stage: string,
+  reason: RestrictionReason,
 ): Promise<void> {
   const { error } = await admin
     .from('feedback')
-    .update({ is_sensitive: true })
+    .update({ is_sensitive: true, sensitive_reason: reason })
     .eq('id', feedbackId)
     .eq('is_sensitive', false)
   if (error) safeLog(feedbackId, stage, error.message)
@@ -242,7 +253,17 @@ Deno.serve(async (req: Request) => {
       existing?.status !== 'completed' &&
       mentionsSeriousConcern(feedback.original_text)
     ) {
-      await restrictFeedback(admin, feedbackId, 'keyword-restrict')
+      await restrictFeedback(admin, feedbackId, 'keyword-restrict', 'keyword_screen')
+      restricted = true
+    }
+    // The same for complaints about a teacher's conduct, which must never
+    // reach the teacher they are about.
+    if (
+      !restricted &&
+      existing?.status !== 'completed' &&
+      mentionsTeacherConductConcern(feedback.original_text)
+    ) {
+      await restrictFeedback(admin, feedbackId, 'teacher-keyword-restrict', 'teacher_conduct_keyword')
       restricted = true
     }
 
@@ -409,6 +430,8 @@ Deno.serve(async (req: Request) => {
         responsible_area: analysis.responsibleArea,
         key_topics: analysis.keyTopics,
         requires_human_review: analysis.requiresHumanReview,
+        serious_concern: analysis.seriousConcern,
+        teacher_conduct_concern: analysis.teacherConductConcern,
         confidence: analysis.confidence,
         error_code: null,
         attempts,
@@ -428,8 +451,16 @@ Deno.serve(async (req: Request) => {
 
     // AI escalation: restrict before anything else so the submission leaves
     // the teacher view as early as possible.
-    if (analysis.seriousConcern) {
-      await restrictFeedback(admin, feedbackId, 'ai-restrict')
+    // (The database trigger on feedback_analysis already restricts in the
+    // same statement; this is a second, idempotent layer.)
+    const restrictedByAi = analysis.seriousConcern || analysis.teacherConductConcern
+    if (restrictedByAi) {
+      await restrictFeedback(
+        admin,
+        feedbackId,
+        'ai-restrict',
+        analysis.seriousConcern ? 'ai_escalation' : 'teacher_conduct_ai',
+      )
     }
 
     // Apart from restriction, the only feedback modification in the
@@ -445,8 +476,8 @@ Deno.serve(async (req: Request) => {
       if (feedbackError) safeLog(feedbackId, 'feedback-status', feedbackError.message)
     }
 
-    // A restricted serious concern is never clustered for teachers.
-    if (analysis.seriousConcern) {
+    // A restricted concern is never clustered for teachers.
+    if (restrictedByAi) {
       return jsonResponse(
         { feedbackId, status: 'completed', requiresHumanReview: true },
         200,

@@ -410,3 +410,72 @@ END $$;
 -- SET LOCAL ROLE anon;
 -- SELECT count(*) FROM public.feedback;                     -- zero (no grants)
 -- SELECT count(*) FROM public.departments;                  -- zero (no grants)
+
+-- N. Concerns about teachers (migration 021) -------------------------------
+-- Teachers must never read concerns about themselves; they get only
+-- thresholded, admin-reviewed themes through teacher_concern_themes().
+
+DO $$
+BEGIN
+  -- Review table: RLS on, no direct browser access.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'teacher_concern_reviews'
+      AND c.relrowsecurity = true
+  ) THEN
+    RAISE EXCEPTION 'teacher_concern_reviews must exist with RLS enabled';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.teacher_concern_reviews', 'SELECT')
+     OR has_table_privilege('anon', 'public.teacher_concern_reviews', 'SELECT') THEN
+    RAISE EXCEPTION 'teacher_concern_reviews must not be directly readable by browser roles';
+  END IF;
+
+  -- RPCs: SECURITY DEFINER, callable by authenticated, not by anon.
+  IF NOT has_function_privilege('authenticated', 'public.teacher_concerns_for_admin(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.review_teacher_concern(uuid,text,boolean,uuid,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.teacher_concern_themes()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Teacher-concern RPCs must be executable by authenticated';
+  END IF;
+  IF has_function_privilege('anon', 'public.teacher_concerns_for_admin(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.teacher_concern_themes()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Teacher-concern RPCs must not be executable by anon';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN ('teacher_concerns_for_admin', 'review_teacher_concern', 'teacher_concern_themes')
+      AND p.prosecdef = false
+  ) THEN
+    RAISE EXCEPTION 'Teacher-concern RPCs must be SECURITY DEFINER';
+  END IF;
+  IF has_function_privilege('authenticated', 'private.text_mentions_teacher_conduct(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'private.text_mentions_teacher_conduct must not be executable by authenticated';
+  END IF;
+
+  -- Keyword screen: conduct complaints in English, Roman Urdu and Urdu.
+  IF NOT (
+    private.text_mentions_teacher_conduct('Sir is very rude to us in class')
+    AND private.text_mentions_teacher_conduct('The teacher marks unfairly')
+    AND private.text_mentions_teacher_conduct('Madam apne pasand ke students ko number deti hain')
+    AND private.text_mentions_teacher_conduct('sir class nahi lete aur ghair hazir rehte hain')
+    AND private.text_mentions_teacher_conduct('استاد بہت بدتمیز ہیں')
+    AND private.text_mentions_teacher_conduct('I fear he will take revenge if I complain')
+  ) THEN
+    RAISE EXCEPTION 'Teacher-conduct keyword screen missed a conduct complaint';
+  END IF;
+  -- …but ordinary academic feedback still reaches teachers.
+  IF private.text_mentions_teacher_conduct('The bus comes late every day')
+     OR private.text_mentions_teacher_conduct('The exam felt unfair and too long')
+     OR private.text_mentions_teacher_conduct('Teaching pace is too fast, sir please slow down')
+     OR private.text_mentions_teacher_conduct('Database normalization samajh nahi aa rahi') THEN
+    RAISE EXCEPTION 'Teacher-conduct keyword screen flagged ordinary feedback';
+  END IF;
+
+  RAISE NOTICE 'N. Teacher-concern table, RPCs and keyword screen are configured.';
+END $$;
+
+-- N2. Live check (adapt UUIDs). As a teacher:
+-- SELECT count(*) FROM public.feedback_for_teacher
+--   WHERE feedback_area = 'Concern about a teacher or staff member';  -- 0
+-- SELECT * FROM public.teacher_concerns_for_admin();                  -- EXCEPTION 42501
+-- SELECT * FROM public.teacher_concern_themes();  -- only themes with >= 3 students, shared by an admin

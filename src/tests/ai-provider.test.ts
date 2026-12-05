@@ -119,6 +119,8 @@ describe('buildProviderRequest', () => {
     expect(userMessage.allowed_categories).toContain('Technical access or system failure')
     expect(userMessage.allowed_responsible_areas).toContain('IT Department')
     expect(userMessage.required_json_output.serious_concern).toMatch(/harassment/i)
+    expect(userMessage.required_json_output.teacher_conduct_concern).toMatch(/favouritism/i)
+    expect(userMessage.allowed_categories).toContain('Concern about a teacher or staff member')
 
     const serialized = request.body
     expect(serialized).not.toContain(CONFIG.apiKey)
