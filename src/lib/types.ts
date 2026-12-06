@@ -147,6 +147,69 @@ export interface Feedback {
   analysed_at: string | null
 }
 
+/** A course section as the admin Teachers page lists it (admin_department_sections). */
+export interface AdminSectionRow {
+  section_id: string
+  course_id: string
+  course_name: string
+  section_name: string
+  semester: string
+  department_id: string
+  teacher_names: string[]
+}
+
+/** A section label returned inside teacher and invitation rows. */
+export interface SectionLabel {
+  id: string
+  label: string
+}
+
+/** An open teacher invitation (admin_teacher_invites). */
+export interface TeacherInviteRow {
+  id: string
+  email: string
+  full_name: string
+  department_id: string
+  department_name: string | null
+  sections: SectionLabel[]
+  created_at: string
+}
+
+/** Most reported issue for a teacher (admin_teacher_performance.top_issues). */
+export interface TeacherTopIssue {
+  category: string
+  count: number
+}
+
+export type TeacherTrend = 'improving' | 'steady' | 'declining'
+
+/**
+ * Feedback trends for one teacher (admin_teacher_performance).  Restricted
+ * feedback is never counted.  The sentiment counts, top issues and trend are
+ * null until the teacher has min_responses analysed responses.
+ */
+export interface TeacherPerformanceRow {
+  teacher_id: string
+  full_name: string
+  email: string
+  is_active: boolean
+  department_id: string | null
+  department_name: string | null
+  sections: SectionLabel[]
+  response_count: number
+  analysed_count: number
+  min_responses: number
+  enough_responses: boolean
+  positive_count: number | null
+  neutral_count: number | null
+  negative_count: number | null
+  top_issues: TeacherTopIssue[] | null
+  actions_total: number
+  actions_completed: number
+  trend: TeacherTrend | null
+  last_feedback_at: string | null
+}
+
 /** A concern about a teacher or staff member, as an administrator sees it. */
 export interface TeacherConcernRow {
   id: string
@@ -423,6 +486,39 @@ export interface Database {
       cluster_feedback_for_teacher: { Row: { cluster_id: string; feedback_id: string } }
     }
     Functions: {
+      admin_department_sections: {
+        Args: { p_department_id?: string | null }
+        Returns: AdminSectionRow[]
+      }
+      admin_invite_teacher: {
+        Args: {
+          p_email: string
+          p_full_name: string
+          p_department_id: string
+          p_section_ids?: string[]
+        }
+        Returns: { result: 'invited' | 'updated'; invite_id: string | null; teacher_id: string | null }[]
+      }
+      admin_teacher_invites: {
+        Args: Record<string, never>
+        Returns: TeacherInviteRow[]
+      }
+      admin_revoke_teacher_invite: {
+        Args: { p_invite_id: string }
+        Returns: null
+      }
+      admin_set_teacher_sections: {
+        Args: { p_teacher_id: string; p_section_ids: string[] }
+        Returns: null
+      }
+      admin_set_teacher_active: {
+        Args: { p_teacher_id: string; p_active: boolean }
+        Returns: null
+      }
+      admin_teacher_performance: {
+        Args: { p_department_id?: string | null }
+        Returns: TeacherPerformanceRow[]
+      }
       teacher_concerns_for_admin: {
         Args: { p_department_id?: string | null }
         Returns: TeacherConcernRow[]

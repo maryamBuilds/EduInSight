@@ -117,6 +117,16 @@ export default function Login() {
         </Link>
       </p>
 
+      <p className="mt-2 text-center text-muted">
+        Teacher invited by your university?{' '}
+        <Link
+          to="/activate-teacher"
+          className="font-semibold text-teal-dark hover:underline"
+        >
+          Activate your account
+        </Link>
+      </p>
+
       <p className="mt-6 border-t border-[#E4DED2] pt-5 text-center text-[13px] leading-relaxed text-muted">
         Teacher and administrator accounts are issued or approved by the
         university. Users do not select their role during login.
