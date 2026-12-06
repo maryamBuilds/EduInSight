@@ -224,18 +224,25 @@ export function Sidebar({ role, fullName, extra, onNavigate, mobile, onClose, co
         `,
       }}
     >
-      {/* Logo */}
-      <div className={`mb-14 flex items-center ${collapsed ? 'justify-center' : 'mx-3'}`}>
-        <Logo className="text-white" nameClassName={collapsed ? 'hidden' : 'max-lg:hidden'} />
+      {/* Header: logo + collapse toggle on one row (stacked when collapsed) */}
+      <div
+        className={`mb-8 flex items-center ${
+          collapsed ? 'flex-col justify-center gap-3' : 'justify-between gap-2 px-1 max-lg:justify-center'
+        }`}
+      >
+        <Logo
+          className="min-w-0 text-white"
+          nameClassName={`truncate text-[21px] ${collapsed ? 'hidden' : 'max-lg:hidden'}`}
+        />
         {onToggleCollapse && (
           <button
             type="button"
             onClick={onToggleCollapse}
-            className={`absolute top-[82px] hidden h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/[0.07] text-[#DCEAED] transition hover:border-aqua/50 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aqua lg:grid ${collapsed ? 'left-1/2 -translate-x-1/2' : 'right-4'}`}
+            className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/[0.07] text-[#DCEAED] transition hover:border-aqua/50 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aqua lg:grid"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {collapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" /> : <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />}
+            {collapsed ? <PanelLeftOpen className="h-[17px] w-[17px]" aria-hidden="true" /> : <PanelLeftClose className="h-[17px] w-[17px]" aria-hidden="true" />}
           </button>
         )}
       </div>
