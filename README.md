@@ -4,7 +4,9 @@
 
 EduInsight AI (branded **EduInSight** in the application) is a multilingual student-feedback and institutional action-tracking MVP. It connects a student's concern to structured evidence, human review, an assigned response and visible follow-up.
 
-**Alibaba Cloud AI Hackathon Pakistan 2026 · Project P00156**  
+**Alibaba Cloud AI Hackathon Pakistan 2026 · Project P00156 · 1st place, Education Track**  
+**Now in incubation with Alibaba Cloud and Cognix**  
+**Presenting at AFS Venture Spark MNSUAM 2026**  
 **Team:** Sajda Maryam and Fatima Sahar  
 **Institution:** MNS University of Agriculture Multan
 
@@ -23,10 +25,27 @@ EduInsight preserves original wording and helps organise feedback into a reviewa
 | User | Current workflow |
 | --- | --- |
 | Student | Submit English, Urdu, Roman Urdu or mixed-language feedback with programme and relevant course/section or service context; view personal submissions and published updates. |
-| Teacher | Review identity-restricted, non-sensitive feedback and learning bottlenecks for assigned course sections. |
-| Administrator | Review institutional evidence, assign an action owner, deadline and status, record internal notes and publish student-facing updates. |
+| Teacher | Review identity-restricted, non-sensitive feedback and learning bottlenecks for assigned course sections; view sentiment and priority charts for those sections and any anonymised concern themes that have passed review. |
+| Administrator | Review institutional evidence, assign an action owner, deadline and status, record internal notes and publish student-facing updates; review concerns about teachers and staff; view institution-wide sentiment, priority and per-teacher reports. |
 
-The implementation includes authentication, role-scoped data access, original-text preservation, AI analysis, automatic category-based clustering, teacher/administrator dashboards, action tracking and student-facing updates.
+The implementation includes authentication, role-scoped data access, original-text preservation, AI analysis, automatic category-based clustering, teacher/administrator dashboards, analysis charts and tables, a protected path for concerns about teachers, action tracking and student-facing updates.
+
+### Analysis charts and tables
+
+The **Reports** page for administrators and teachers shows:
+
+| Chart or table | Administrator | Teacher |
+| --- | --- | --- |
+| **Sentiment breakdown:** negative, neutral and positive counts and shares of AI-analysed feedback | Institution-wide | Own sections |
+| **Sentiment over time:** weekly stacked bars for the last 8 weeks | Institution-wide | Own sections |
+| **Issues by priority:** grouped issues by high, medium and low priority | Institution-wide | Own courses |
+| **Feedback by teacher:** sections, total feedback, last 30 days, sentiment bar and % negative per teacher | Yes | No |
+
+Each chart has a **Show table** view of the same numbers. Sentiment is an AI label and a suggestion for human review. Restricted feedback, including every concern about a teacher, is never counted, so per-teacher numbers cannot hint at who raised a concern. Feedback in a section with two teachers counts for both. The aggregation logic is in `src/lib/analytics.ts` and is unit-tested.
+
+### Concerns about teachers and staff
+
+Students can choose **Concern about a teacher or staff member**. It is anonymous by default, goes only to administrators (the head-of-department review path), and is never shown to the teacher it is about or added to their grouped issues. Administrators review these under **Teacher Concerns**: they read the original text, choose an anonymised theme from a fixed list, pick which section teacher it concerns and decide whether the theme may be shared. A teacher sees only the theme and a student count, in a **Themes from student concerns** panel, and only once at least 3 different students in the same section have raised it and an administrator approved each one. There is no separate head-of-department role yet; administrators can filter the queue by department.
 
 ### One feedback-to-action journey
 
@@ -106,8 +125,8 @@ These are browser-visible settings. Use the intended public/anon client key, **n
 
 ### 2. Prepare the database and accounts
 
-1. In a new Supabase project, apply the SQL files in [`supabase/migrations/`](supabase/migrations/) in numeric order, **001 through 013**, using the SQL Editor or a properly configured migration workflow. Check each result before continuing.
-2. Migration `004` supplies a synthetic catalogue, not ready-made users or a complete feedback dataset. Later migrations add institution identity, analysis and automatic clustering.
+1. In a new Supabase project, apply the SQL files in [`supabase/migrations/`](supabase/migrations/) in numeric order, **001 through 021**, using the SQL Editor or a properly configured migration workflow. There is no `014` file; skip that number. Check each result before continuing.
+2. Migration `004` supplies a synthetic catalogue, not ready-made users or a complete feedback dataset. Later migrations add institution identity, analysis and automatic clustering (`007`–`013`), sensitive-feedback routing and cluster evidence (`015`), open institution sign-up (`016`), identified-feedback names (`017`), admin action tracking (`018`), serious-concern escalation (`019`), the pilot institution rename (`020`) and the protected path for concerns about teachers (`021`).
 3. Review the active institution, departments, courses and sections for your instance. The initial institution is `Demo University`; seeded values are demonstration configuration, not a production university registry.
 4. Enable email/password authentication and email confirmation. Register through the application so required profile metadata is supplied, then confirm the email.
 5. An authorised database/project operator must provision teacher/admin roles and appropriate `teacher_assignments` / `course_enrolments`. Public registration creates students only. There is no public role-selection shortcut or bundled privileged login.
@@ -135,6 +154,8 @@ Deploy the complete [`supabase/functions/analyze-feedback/`](supabase/functions/
 | `AI_MODEL` | The confirmed live model is `qwen/qwen3.8-27b`. No model is selected by default; verify availability for your own provider account. |
 | `AI_FALLBACK_MODELS` | Optional, comma-separated. Tried in order when `AI_MODEL` stays rate limited (HTTP 429). Groq limits each model separately, so a second model adds headroom. |
 | `ALLOWED_ORIGINS` | Comma-separated exact frontend origins, including local development origins if needed. |
+
+Apply migration `021` **before** deploying this version of the function: the function now saves `serious_concern` and `teacher_conduct_concern` and records why it restricted a submission, which needs the columns and reasons that migration adds.
 
 The function also uses hosted Supabase runtime values `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Keep privileged values server-side. The provider must support the request's structured JSON response format and configured options.
 
@@ -164,7 +185,7 @@ Use the URL printed by Vite. Without valid Supabase frontend settings, the app i
 | `npm run build` | Type-check and create production `dist/` output. |
 | `npm run preview` | Preview a previously built frontend locally. |
 
-Tests in [`src/tests/`](src/tests/) cover analysis-core and provider logic. [`supabase/tests/database_security.sql`](supabase/tests/database_security.sql) contains separate database assertions; review and run them only against a suitable test database. They are not part of `npm test` and do not constitute a complete security audit.
+Tests in [`src/tests/`](src/tests/) cover analysis-core and provider logic, the teacher-conduct keyword screen and the chart aggregation (sentiment, priority and per-teacher counts). [`supabase/tests/database_security.sql`](supabase/tests/database_security.sql) contains separate database assertions; review and run them only against a suitable test database. They are not part of `npm test` and do not constitute a complete security audit.
 
 For frontend deployment, use `npm run build`, output directory `dist`, and the two public frontend variables. The repository includes `vercel.json` for client-side routing. Deploying the frontend does not deploy the database or Edge Function.
 
@@ -179,6 +200,8 @@ Use separate browser profiles for student, teacher and administrator sessions; o
 - Record and save an action, publish an update and confirm what the student actually sees.
 - Check both feedback and action status. They are distinct records; changing one does not prove every related display is synchronised.
 - Exercise missing/failed analysis and sensitive-feedback handling in the test environment.
+- Submit a "Concern about a teacher or staff member" and a conduct complaint under an ordinary area (for example "sir is rude"). Confirm neither appears for the teacher, both appear under **Teacher Concerns**, and a theme reaches the teacher only after 3 different students' concerns are reviewed and shared.
+- Open **Reports** as an administrator and as a teacher, and check the sentiment, priority and per-teacher numbers against **Show table**.
 
 Do not use real allegations, personal records or student identifiers in a public demonstration. Obtain appropriate consent and institutional approval before a real pilot.
 
@@ -186,9 +209,20 @@ Do not use real allegations, personal records or student identifiers in a public
 
 - **Identity-restricted is not universally anonymous.** Teacher-facing views omit direct student identity fields and exclude sensitive feedback, while the backend retains an ownership link. Authorised administrators/operators may have broader access, and original wording may identify its author.
 - Students cannot self-assign privileged roles. Database policies, views and RPC checks implement access boundaries; test their effectiveness in the deployed configuration.
-- AI output is a suggestion, not a finding of fact, disciplinary decision or teacher-performance ranking.
+- AI output is a suggestion, not a finding of fact, disciplinary decision or teacher-performance ranking. The **Feedback by teacher** table shows feedback volume and AI sentiment for context; it is not a performance score.
+- Concerns about a teacher are restricted when saved and reach teachers only as reviewed, anonymised themes raised by at least 3 students. In a small section, the teacher may still be able to guess who raised a concern, so administrators should take care before sharing a theme.
 - Do not publish API secrets, passwords, database exports, real student data or private authentication links. Inspect tracked files and Git history before sharing. Revoke/rotate genuinely exposed credentials; deletion alone does not remove historical exposure.
 - Keep private environment files untracked. The current `.gitignore` covers `.env`, `.env.local` and `.env.*.local`, but **not every possible `.env.*` filename**. Verify new secret-file paths before staging. `.env.example` should contain placeholders only.
+
+## How we are enhancing EduInsight
+
+After winning the Education Track, EduInsight is now in incubation with Alibaba Cloud and Cognix. The next version focuses on proving that the product works with real students:
+
+- **Real-student testing:** a supervised trial with real students and teachers, with consent and institutional approval, to see whether feedback leads to visible follow-up.
+- **AI accuracy evaluation:** comparing the AI's language, category, sentiment and priority labels with human reviewers on multilingual feedback, using the evaluation set in `evaluation/`.
+- **Pilot readiness:** stronger end-to-end, privacy and access-control testing, easier account and role provisioning, and response-time tracking, so a university can run EduInsight as a pilot.
+
+Expanding to other sectors may come later, once the university pilot is proven.
 
 ## Current limitations and future work
 
@@ -206,7 +240,7 @@ Future work includes a supervised university pilot, evaluation against human rev
 | [`src/components/`](src/components/) | Shared components and layouts. |
 | [`src/context/`](src/context/) | Authentication state and account flows. |
 | [`src/lib/`](src/lib/) | Supabase client, types, RPC helpers and analysis integration. |
-| [`src/tests/`](src/tests/) | Analysis and provider unit tests. |
+| [`src/tests/`](src/tests/) | Analysis, provider, keyword-screen and chart-aggregation unit tests. |
 | [`supabase/functions/`](supabase/functions/) | Server-side analysis and provider adapter. |
 | [`supabase/migrations/`](supabase/migrations/) | Ordered schema, access-control and workflow changes. |
 | [`docs/`](docs/) | Original scope, user flows, screen plan and architecture planning. |
@@ -216,7 +250,7 @@ Future work includes a supervised university pilot, evaluation against human rev
 
 Built by **Sajda Maryam and Fatima Sahar** for the **Alibaba Cloud AI Hackathon Pakistan 2026**, associated with **Alkhidmat Foundation Pakistan / Bano Qabil**.
 
-- **AI-assisted development:** Qoder and ChatGPT/Codex assisted with development, debugging, review, documentation and presentation preparation. Product scope, integration choices, review and submission responsibility remain with the team.
+- **AI-assisted development:** Qoder and ChatGPT/Codex assisted with development, debugging, review, documentation and presentation preparation. Before the hackathon finale, Claude was also used to make the frontend UI responsive across screens and to build a chart on the admin page. Product scope, integration choices, review and submission responsibility remain with the team.
 - **Open-source components:** React, React DOM, React Router, TypeScript, Vite, Tailwind CSS, Lucide React, Supabase JavaScript client, Vitest, ESLint and supporting build/type packages. Direct dependencies appear in [`package.json`](package.json), with resolved dependencies in [`package-lock.json`](package-lock.json). Their respective licences and notices continue to apply.
 - **Services and model:** Supabase provides authentication, database and Edge Function infrastructure; Vercel hosts the frontend. The live deployment uses **Qwen 3.8 27B served through the Groq API** (`qwen/qwen3.8-27b`). We acknowledge Qwen as the model family and Groq as the inference API platform; the team did not train this model. The API key is managed through Supabase Edge Function Secrets.
 - **References:** Setup instructions link to official Supabase documentation. Original planning material is retained in `docs/` and `wireframes/`. Any additional borrowed code, assets or datasets introduced later must be credited with sources and applicable licences.
