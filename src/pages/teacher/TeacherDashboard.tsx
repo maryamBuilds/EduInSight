@@ -265,21 +265,6 @@ export default function TeacherDashboard({
       .slice(0, 6)
   }, [feedbacks])
 
-  // ── Filtered bottlenecks ────────────────────────────────────────────────
-  const filteredBottlenecks = useMemo(() => {
-    return clusters.filter((c) => {
-      const matchPriority =
-        priorityFilter === 'all' || c.priority_level === priorityFilter
-      const matchSearch = c.title.toLowerCase().includes(search.toLowerCase())
-      return matchPriority && matchSearch
-    })
-  }, [clusters, priorityFilter, search])
-
-  // The overview shows the top bottlenecks only; Learning Insights lists them all.
-  const visibleBottlenecks = view === 'overview'
-    ? filteredBottlenecks.slice(0, OVERVIEW_BOTTLENECK_LIMIT)
-    : filteredBottlenecks
-
   // ── Analysis lookup by feedback ID (teacher-visible rows only) ─────────
   const analysisById = useMemo(() => {
     return new Map(analyses.map((item) => [item.feedback_id, item]))
@@ -302,6 +287,31 @@ export default function TeacherDashboard({
     [linkedFeedbackFor, feedbacks.length],
   )
 
+  // ── Filtered bottlenecks ────────────────────────────────────────────────
+  // Clusters are grouped per course, so a cluster can also hold feedback from
+  // other sections of the same course. Count only feedback from this
+  // teacher's own sections, and hide clusters with none of it.
+  const sectionReportsFor = useCallback(
+    (clusterId: string) => linkedFeedbackFor(clusterId).length,
+    [linkedFeedbackFor],
+  )
+
+  const filteredBottlenecks = useMemo(() => {
+    return clusters
+      .filter((c) => {
+        const matchPriority =
+          priorityFilter === 'all' || c.priority_level === priorityFilter
+        const matchSearch = c.title.toLowerCase().includes(search.toLowerCase())
+        return matchPriority && matchSearch && sectionReportsFor(c.id) > 0
+      })
+      .sort((a, b) => sectionReportsFor(b.id) - sectionReportsFor(a.id))
+  }, [clusters, priorityFilter, search, sectionReportsFor])
+
+  // The overview shows the top bottlenecks only; Learning Insights lists them all.
+  const visibleBottlenecks = view === 'overview'
+    ? filteredBottlenecks.slice(0, OVERVIEW_BOTTLENECK_LIMIT)
+    : filteredBottlenecks
+
   const linkedEvidence = useMemo(
     () => (selectedCluster ? linkedFeedbackFor(selectedCluster.id) : []),
     [selectedCluster, linkedFeedbackFor],
@@ -313,7 +323,7 @@ export default function TeacherDashboard({
   const priorityReasons = useMemo(() => {
     if (!selectedCluster) return []
     const reasons: string[] = []
-    reasons.push(`${selectedCluster.report_count} related submissions`)
+    reasons.push(`${sectionReportsFor(selectedCluster.id)} related submissions from your sections`)
     if (selectedCluster.trend === 'increasing') {
       reasons.push('Reports have been increasing recently')
     } else if (selectedCluster.trend === 'stable') {
@@ -332,7 +342,7 @@ export default function TeacherDashboard({
       )
     }
     return reasons
-  }, [selectedCluster, selectedSharePercent])
+  }, [selectedCluster, selectedSharePercent, sectionReportsFor])
 
   // ── Handlers ────────────────────────────────────────────────────────────
   const showToast = useCallback((msg: string) => {
@@ -579,7 +589,7 @@ export default function TeacherDashboard({
                     onClick={() => openDialog(c)}
                   >
                     <td className="border-b border-[#E8E2D9] px-3 py-3.5 max-md:col-span-2 max-md:border-0 max-md:p-0 text-sm font-bold text-ocean">{c.title}</td>
-                    <td data-label="Reports" className="border-b border-[#E8E2D9] px-3 py-3.5 max-md:border-0 max-md:p-0 max-md:before:mb-1 max-md:before:block max-md:before:text-[11px] max-md:before:font-normal max-md:before:uppercase max-md:before:text-muted max-md:before:content-[attr(data-label)] text-sm">{c.report_count}</td>
+                    <td data-label="Reports" className="border-b border-[#E8E2D9] px-3 py-3.5 max-md:border-0 max-md:p-0 max-md:before:mb-1 max-md:before:block max-md:before:text-[11px] max-md:before:font-normal max-md:before:uppercase max-md:before:text-muted max-md:before:content-[attr(data-label)] text-sm">{sectionReportsFor(c.id)}</td>
                     <td data-label="Share" className="border-b border-[#E8E2D9] px-3 py-3.5 max-md:border-0 max-md:p-0 max-md:before:mb-1 max-md:before:block max-md:before:text-[11px] max-md:before:font-normal max-md:before:uppercase max-md:before:text-muted max-md:before:content-[attr(data-label)] text-sm">
                       {(() => {
                         const share = sharePercentFor(c.id)
@@ -1134,7 +1144,7 @@ export default function TeacherDashboard({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div className="rounded-lg bg-soft-blue p-3">
                 <small className="text-muted">Related feedback</small>
-                <strong className="mt-1 block">{selectedCluster.report_count} reports</strong>
+                <strong className="mt-1 block">{sectionReportsFor(selectedCluster.id)} reports</strong>
               </div>
               <div className="rounded-lg bg-soft-blue p-3">
                 <small className="text-muted">Feedback share</small>

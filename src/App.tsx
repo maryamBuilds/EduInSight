@@ -14,6 +14,7 @@ import Login from '@/pages/Login'
 import Register from '@/pages/Register'
 import ForgotPassword from '@/pages/ForgotPassword'
 import ResetPassword from '@/pages/ResetPassword'
+import ActivateTeacher from '@/pages/ActivateTeacher'
 import SubmitFeedback from '@/pages/SubmitFeedback'
 import StudentDashboard from '@/pages/student/StudentDashboard'
 import MyFeedback from '@/pages/student/MyFeedback'
@@ -24,6 +25,7 @@ import StudentProfile from '@/pages/student/StudentProfile'
 import TeacherDashboard from '@/pages/teacher/TeacherDashboard'
 import AdminDashboard from '@/pages/admin/AdminDashboard'
 import TeacherConcerns from '@/pages/admin/TeacherConcerns'
+import Teachers from '@/pages/admin/Teachers'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -208,6 +210,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/activate-teacher" element={<ActivateTeacher />} />
         </Route>
       </Route>
 
@@ -257,6 +260,7 @@ export default function App() {
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminDashboard view="overview" />} />
             <Route path="/admin/issues" element={<AdminDashboard view="issues" />} />
+            <Route path="/admin/teachers" element={<Teachers />} />
             <Route path="/admin/concerns" element={<TeacherConcerns />} />
             <Route path="/admin/departments" element={<AdminDashboard view="departments" />} />
             <Route path="/admin/actions" element={<AdminDashboard view="actions" />} />
